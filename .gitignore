@@ -20,3 +20,6 @@ chroma_db/
 
 # Jupyter checkpoints
 .ipynb_checkpoints/
+
+# Environment
+.env
