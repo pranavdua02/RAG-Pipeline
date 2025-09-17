@@ -66,6 +66,16 @@ with st.sidebar:
 	st.markdown("**Connection**")
 	st.write(f"DB: `{MONGODB_DATABASE}` · Coll: `{MONGODB_COLLECTION}` · Index: `{MONGODB_INDEX}`")
 	TOP_K = st.slider("Top-K", 1, 10, TOP_K)
+	st.divider()
+	st.markdown("**Admin**")
+	if st.button("Run ingestion from GCS", use_container_width=True):
+		with st.spinner("Ingesting documents from GCS..."):
+			try:
+				import ingest_central_docs as ing
+				ing.ingest()
+				st.success("Ingestion completed. Check logs above for counts.")
+			except Exception as e:
+				st.error(f"Ingestion error: {e}")
 
 question = st.text_input("Ask a question about the central documents")
 if st.button("Ask (Mongo + Gemini)") and question:
