@@ -58,6 +58,43 @@ def vector_search(query_text: str, k: int = TOP_K):
 	return list(col.aggregate(pipeline))
 
 
+def health_check() -> dict:
+	status = {"mongo": None, "index": None, "gcs": None}
+	# Mongo connectivity
+	try:
+		client = get_mongo_client()
+		client.admin.command('ping')
+		status["mongo"] = True
+		# Index check: try a tiny vector search with zero-vector
+		col = client[MONGODB_DATABASE][MONGODB_COLLECTION]
+		try:
+			col.aggregate([
+				{"$vectorSearch": {
+					"index": MONGODB_INDEX,
+					"path": EMBEDDING_FIELD,
+					"queryVector": [0.0]*384,
+					"numCandidates": 1,
+					"limit": 1
+				}}
+			]).next()
+			status["index"] = True
+		except Exception:
+			status["index"] = False
+	except Exception:
+		status["mongo"] = False
+
+	# GCS check: list one object
+	try:
+		from gcs_helper import list_docs
+		it = list_docs()
+		first = next(iter(it), None)
+		status["gcs"] = True if first is not None else True  # accessible even if empty
+	except Exception:
+		status["gcs"] = False
+
+	return status
+
+
 st.set_page_config(page_title="Central KB (MongoDB + Gemini)", page_icon="🧠", layout="wide")
 st.title("🧠 Central Knowledge Base - MongoDB + Gemini")
 st.caption("Queries a shared MongoDB Atlas Vector Search index and uses Gemini to answer.")
@@ -76,6 +113,12 @@ with st.sidebar:
 				st.success("Ingestion completed. Check logs above for counts.")
 			except Exception as e:
 				st.error(f"Ingestion error: {e}")
+	st.divider()
+	st.markdown("**Health Check**")
+	if st.button("Run Health Check", use_container_width=True):
+		with st.spinner("Checking services..."):
+			status = health_check()
+			st.write({k: ("✅" if v else "❌") for k, v in status.items()})
 
 question = st.text_input("Ask a question about the central documents")
 if st.button("Ask (Mongo + Gemini)") and question:
