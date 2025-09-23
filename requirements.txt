@@ -27,3 +27,7 @@ google-cloud-storage
 google-generativeai
 pymongo[srv]
 langchain-mongodb
+
+# FastAPI backend
+fastapi==0.114.2
+uvicorn[standard]==0.30.6
