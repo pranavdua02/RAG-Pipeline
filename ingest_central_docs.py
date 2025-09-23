@@ -11,7 +11,7 @@ load_dotenv()
 os.environ.setdefault("CHROMA_TELEMETRY_ENABLED", "false")
 os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
 
-from pymongo import MongoClient
+from pymongo import MongoClient, UpdateOne
 from pymongo.errors import PyMongoError
 
 from langchain_text_splitters import RecursiveCharacterTextSplitter
@@ -66,19 +66,17 @@ def upsert_chunks(client: MongoClient, chunks, vectors) -> int:
 		source = meta.get("source", "")
 		page = meta.get("page", None)
 		chunk_id = f"{source}::p{page}::{hash(doc.page_content)}"
-		ops.append({
-			"updateOne": {
-				"filter": {"_id": chunk_id},
-				"update": {
-					"$set": {
-						TEXT_FIELD: doc.page_content,
-						EMBEDDING_FIELD: vec,
-						"metadata": {"source": source, "page": page, "model": EMBEDDING_MODEL},
-					}
-				},
-				"upsert": True
-			}
-		})
+	ops.append(
+			UpdateOne(
+				{"_id": chunk_id},
+				{"$set": {
+					TEXT_FIELD: doc.page_content,
+					EMBEDDING_FIELD: vec,
+					"metadata": {"source": source, "page": page, "model": EMBEDDING_MODEL},
+				}},
+				upsert=True,
+			)
+		)
 	if not ops:
 		return 0
 	res = col.bulk_write(ops, ordered=False)

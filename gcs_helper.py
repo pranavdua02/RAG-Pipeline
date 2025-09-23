@@ -2,8 +2,8 @@ import os
 from typing import Iterable, Optional
 from google.cloud import storage
 
-BUCKET_ENV = GCS_BUCKET_NAME
-PREFIX_ENV = GCS_PREFIX
+BUCKET_ENV = "GCS_BUCKET_NAME"
+PREFIX_ENV = "GCS_PREFIX"
 
 
 def get_client() -> storage.Client:
