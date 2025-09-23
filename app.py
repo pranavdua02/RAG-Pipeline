@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import List
 
 import streamlit as st
+from dotenv import load_dotenv
 
 from langchain_community.document_loaders import PyPDFLoader, Docx2txtLoader
 from langchain_text_splitters import RecursiveCharacterTextSplitter
@@ -12,6 +13,11 @@ from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_community.chat_models import ChatOllama
 from langchain.memory import ConversationBufferMemory
 from langchain.chains import ConversationalRetrievalChain
+
+load_dotenv()
+os.environ.setdefault(CHROMA_TELEMETRY_ENABLED, false)
+
+os.environ.setdefault(HF_HUB_DISABLE_TELEMETRY, 1)
 
 PERSIST_DIR = str(Path.cwd() / "chroma_db")
 
