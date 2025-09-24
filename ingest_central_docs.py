@@ -17,8 +17,10 @@ from pymongo.errors import PyMongoError
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_community.document_loaders import PyPDFLoader, Docx2txtLoader
+from langchain.schema import Document
 
 import gcs_helper
+import table_extractor
 
 EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2")
 MONGODB_URI = os.getenv("MONGODB_URI", "")
@@ -104,7 +106,36 @@ def ingest() -> None:
 			docs = load_local(local_path)
 			if not docs:
 				continue
+			# Build chunks:
+			# 1) Table-first extraction for PDFs → single table chunks
+			table_chunks: List[Document] = []
+			if Path(local_path).suffix.lower() == ".pdf":
+				try:
+					trs = table_extractor.extract_tables(local_path, conservative=True)
+					for tr in trs:
+						content = tr.markdown
+						meta = {
+							"is_table": True,
+							"table_id": tr.meta.get("table_id"),
+							"page_range": tr.meta.get("page_range"),
+							"rows": tr.meta.get("rows"),
+							"columns": tr.meta.get("columns"),
+							"description": tr.description,
+							"source": Path(blob_name).name,
+						}
+						# page set to start of range for traceability
+						start_page = (tr.meta.get("page_range") or [None])[0]
+						if start_page is not None:
+							meta["page"] = start_page
+						table_chunks.append(Document(page_content=content, metadata=meta))
+				except Exception:
+					pass
+
+			# 2) Normal prose chunking (unchanged)
 			chunks = chunk_documents(docs)
+			# Prepend table chunks so they are embedded as-is (no extra splitting)
+			if table_chunks:
+				chunks = table_chunks + chunks
 			texts = [c.page_content for c in chunks]
 			vectors = embed_texts(emb, texts)
 			upserts = upsert_chunks(client, chunks, vectors)

@@ -17,6 +17,9 @@ from pymongo.errors import PyMongoError
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_community.document_loaders import PyPDFLoader, Docx2txtLoader
+from langchain.schema import Document
+
+import table_extractor
 
 
 EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2")
@@ -111,7 +114,32 @@ def ingest_folder(folder_path: str) -> None:
 			meta = d.metadata or {}
 			meta["source"] = meta.get("source", rel)
 			d.metadata = meta
+		# Table-first for PDFs
+		table_chunks: List[Document] = []
+		if path.suffix.lower() == '.pdf':
+			try:
+				trs = table_extractor.extract_tables(str(path), conservative=True)
+				for tr in trs:
+					content = tr.markdown
+					meta = {
+						"is_table": True,
+						"table_id": tr.meta.get("table_id"),
+						"page_range": tr.meta.get("page_range"),
+						"rows": tr.meta.get("rows"),
+						"columns": tr.meta.get("columns"),
+						"description": tr.description,
+						"source": rel,
+					}
+					start_page = (tr.meta.get("page_range") or [None])[0]
+					if start_page is not None:
+						meta["page"] = start_page
+					table_chunks.append(Document(page_content=content, metadata=meta))
+			except Exception:
+				pass
+		# Prose chunking unchanged
 		chunks = chunk_documents(docs)
+		if table_chunks:
+			chunks = table_chunks + chunks
 		texts = [c.page_content for c in chunks]
 		vectors = embed_texts(emb, texts)
 		upserts = upsert_chunks(client, chunks, vectors)
