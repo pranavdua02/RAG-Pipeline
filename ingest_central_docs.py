@@ -68,13 +68,16 @@ def upsert_chunks(client: MongoClient, chunks, vectors) -> int:
 		source = meta.get("source", "")
 		page = meta.get("page", None)
 		chunk_id = f"{source}::p{page}::{hash(doc.page_content)}"
+	# preserve existing metadata (e.g., is_table, table_id, page_range) and add model
+	meta_out = dict(meta)
+	meta_out["model"] = EMBEDDING_MODEL
 	ops.append(
 			UpdateOne(
 				{"_id": chunk_id},
 				{"$set": {
 					TEXT_FIELD: doc.page_content,
 					EMBEDDING_FIELD: vec,
-					"metadata": {"source": source, "page": page, "model": EMBEDDING_MODEL},
+					"metadata": meta_out,
 				}},
 				upsert=True,
 			)
