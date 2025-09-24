@@ -27,3 +27,8 @@ google-cloud-storage
 google-generativeai
 pymongo[srv]
 langchain-mongodb
+
+# Table extraction
+camelot-py[cv]
+pdfplumber
+PyMuPDF
